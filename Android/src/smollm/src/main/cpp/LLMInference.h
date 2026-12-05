@@ -19,6 +19,9 @@ public:
     std::string completionLoop();
     void stopCompletion();
     std::string benchModel(int pp, int tg, int pl, int nr);
+    // Teacher forced decode of a fixed token list. Returns the argmax id of
+    // every step and optionally writes the raw logits to dump_path.
+    std::vector<int> evalTokens(const std::vector<llama_token> & tokens, const char * dump_path);
     ~LLMInference();
 
 private:

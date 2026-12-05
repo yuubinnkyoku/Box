@@ -11,14 +11,16 @@ set(GGML_DIR ${LLAMA_DIR}/ggml)
 set(COMMON_DIR ${LLAMA_DIR}/common)
 set(VENDOR_DIR ${LLAMA_DIR}/vendor)
 
+# PRIVATE: hidden visibility must not leak into llama-common, or its symbols
+# (common_tokenize and friends) are not exported from libllama-common.so.
 target_compile_options(
         llama
-        PUBLIC
+        PRIVATE
         -fvisibility=hidden -fvisibility-inlines-hidden
 )
 target_compile_options(
         llama
-        PUBLIC
+        PRIVATE
         -ffunction-sections -fdata-sections
 )
 target_link_options(
@@ -57,22 +59,13 @@ function(build_library target_name)
     )
     target_link_libraries(
             ${target_name}
-            android log llama common
+            android log llama llama-common
     )
     target_link_options(
             ${target_name}
             PRIVATE
             -Wl,--gc-sections -flto
             -Wl,--exclude-libs,ALL
-    )
-endfunction()
-
-function(build_library_arm64 target_name cpu_flags)
-    build_library(${target_name})
-    target_compile_options(
-            ${target_name}
-            PUBLIC
-            -DGGML_USE_CPU -DGGML_USE_CPU_AARCH64 ${cpu_flags} -O3
     )
 endfunction()
 
@@ -86,15 +79,6 @@ function(build_library_universal target_name)
 endfunction()
 
 build_library_universal("smollm")
-if (${ANDROID_ABI} STREQUAL "arm64-v8a")
-    build_library_arm64("smollm_v8" "-march=armv8-a")
-    build_library_arm64("smollm_v8_2_fp16" "-march=armv8.2-a+fp16")
-    build_library_arm64("smollm_v8_2_fp16_dotprod" "-march=armv8.2-a+fp16+dotprod")
-    build_library_arm64("smollm_v8_4_fp16_dotprod" "-march=armv8.4-a+fp16+dotprod")
-    build_library_arm64("smollm_v8_4_fp16_dotprod_sve" "-march=armv8.4-a+fp16+dotprod+sve")
-    build_library_arm64("smollm_v8_4_fp16_dotprod_i8mm" "-march=armv8.4-a+fp16+dotprod+i8mm")
-    build_library_arm64("smollm_v8_4_fp16_dotprod_i8mm_sve" "-march=armv8.4-a+fp16+dotprod+i8mm+sve")
-endif()
 
 # GGUFReader library
 set(TARGET_NAME_GGUF_READER ggufreader)

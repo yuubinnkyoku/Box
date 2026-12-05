@@ -90,6 +90,32 @@ Java_com_jegly_offlineLLM_smollm_SmolLM_stopCompletion(JNIEnv* env, jobject thiz
     llmInference->stopCompletion();
 }
 
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_jegly_offlineLLM_smollm_SmolLM_evalTokens(JNIEnv* env, jobject thiz, jlong modelPtr, jintArray tokens,
+                                                  jstring dumpPath) {
+    auto*       llmInference = reinterpret_cast<LLMInference*>(modelPtr);
+    const jsize nTokens      = env->GetArrayLength(tokens);
+    std::vector<llama_token> ids(nTokens);
+    env->GetIntArrayRegion(tokens, 0, nTokens, ids.data());
+
+    const char* dumpPathCstr = dumpPath ? env->GetStringUTFChars(dumpPath, nullptr) : nullptr;
+    std::vector<int> result;
+    try {
+        result = llmInference->evalTokens(ids, dumpPathCstr);
+    } catch (std::exception& error) {
+        if (dumpPathCstr) env->ReleaseStringUTFChars(dumpPath, dumpPathCstr);
+        env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), error.what());
+        return nullptr;
+    }
+    if (dumpPathCstr) env->ReleaseStringUTFChars(dumpPath, dumpPathCstr);
+
+    jintArray out = env->NewIntArray((jsize) result.size());
+    if (out != nullptr && !result.empty()) {
+        env->SetIntArrayRegion(out, 0, (jsize) result.size(), result.data());
+    }
+    return out;
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_jegly_offlineLLM_smollm_SmolLM_benchModel(JNIEnv* env, jobject /*unused*/, jlong modelPtr, jint pp, jint tg, jint pl,
                                              jint nr) {

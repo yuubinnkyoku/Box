@@ -53,6 +53,8 @@ object LlamaCppModelHelper : LlmModelHelper {
             topP = topP,
             topK = topK,
             numThreads = Runtime.getRuntime().availableProcessors().coerceAtMost(8),
+            // Qwen4 declares a 1M context; cap it so the KV cache fits the device.
+            contextSize = 4096L,
         )
 
         engine.loadModel(

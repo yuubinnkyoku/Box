@@ -30,13 +30,14 @@ plugins {
 
 android {
   namespace = "com.google.ai.edge.gallery"
-  compileSdk = 36
+  compileSdk = 37
+  compileSdkMinor = 2
 
   defaultConfig {
-    applicationId = "com.box.gallery"
+    applicationId = "com.box.gallery.qwen4"
     minSdk = 35
     targetSdk = 37
-    versionCode = 26
+    versionCode = 51
     versionName = "1.0.12"
 
     // Needed for HuggingFace auth workflows.
@@ -59,13 +60,15 @@ android {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
   }
-  kotlinOptions {
-    jvmTarget = "11"
-    freeCompilerArgs += "-Xcontext-receivers"
-  }
   buildFeatures {
     compose = true
     buildConfig = true
+  }
+}
+
+kotlin {
+  compilerOptions {
+    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
   }
 }
 

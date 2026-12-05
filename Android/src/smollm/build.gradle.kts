@@ -21,6 +21,12 @@ android {
                 arguments += "-DLLAMA_BUILD_COMMON=ON"
                 arguments += "-DLLAMA_CURL=OFF"
                 arguments += "-DGGML_LLAMAFILE=OFF"
+                // fork recipe: Hexagon HTP + no weight repack + armv8.6 dotprod/i8mm
+                arguments += "-DGGML_HEXAGON=ON"
+                arguments += "-DHEXAGON_SDK_ROOT=C:/Qualcomm/Hexagon_SDK/6.6.0.0"
+                arguments += "-DPREBUILT_LIB_DIR=toolv19_v81"
+                arguments += "-DGGML_CPU_REPACK=OFF"
+                arguments += "-DGGML_CPU_ARM_ARCH=armv8.6-a+dotprod+i8mm"
             }
         }
     }
@@ -35,14 +41,17 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    kotlinOptions {
-        jvmTarget = "11"
-    }
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
     }
 }
 

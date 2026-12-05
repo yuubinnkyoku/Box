@@ -6,10 +6,45 @@
 #include <sstream>
 #include <cmath>
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 
 #define TAG "[offlineLLM-Cpp]"
 #define LOGi(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 #define LOGe(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
+
+// Box Qwen4: the device has no room for a fallback copy of the weights, so stop
+// before the kernel starts reclaiming. Limits follow the Phase 78 rules.
+static long read_status_kb(const char * path, const char * key) {
+    FILE * f = fopen(path, "r");
+    if (!f) {
+        return -1;
+    }
+    char   line[256];
+    long   kb      = -1;
+    size_t key_len = strlen(key);
+    while (fgets(line, sizeof(line), f)) {
+        if (strncmp(line, key, key_len) == 0) {
+            kb = strtol(line + key_len, nullptr, 10);
+            break;
+        }
+    }
+    fclose(f);
+    return kb;
+}
+
+static void check_memory_guard() {
+    const long mem_avail_kb = read_status_kb("/proc/meminfo", "MemAvailable:");
+    const long vm_swap_kb   = read_status_kb("/proc/self/status", "VmSwap:");
+    if (mem_avail_kb >= 0 && mem_avail_kb < 2 * 1024 * 1024) {
+        LOGe("memory guard: MemAvailable %ld kB below 2.0 GB", mem_avail_kb);
+        throw std::runtime_error("memory guard: MemAvailable below 2.0 GB");
+    }
+    if (vm_swap_kb >= 0 && vm_swap_kb > 1536 * 1024) {
+        LOGe("memory guard: VmSwap %ld kB above 1.5 GiB", vm_swap_kb);
+        throw std::runtime_error("memory guard: process swap above 1.5 GiB");
+    }
+}
 
 void
 LLMInference::loadModel(const char *model_path, float minP, float temperature, float topP, int topK,
@@ -30,11 +65,17 @@ LLMInference::loadModel(const char *model_path, float minP, float temperature, f
          model_path, minP, temperature, topP, topK, repeatPenalty, storeChats, contextSize,
          nThreads, useMmap, useMlock);
 
+    // Box Qwen4: bound the HTP op-batch pool before the device is created.
+    setenv("GGML_HEXAGON_OPBATCH", "256", 0);
+
     ggml_backend_load_all();
 
     llama_model_params model_params = llama_model_default_params();
-    model_params.use_mmap = useMmap;
-    model_params.use_mlock = useMlock;
+    // Phase 77: the Hexagon device reports no mmap support, so load mode auto
+    // silently falls back to a full anonymous copy. Request mmap explicitly.
+    model_params.load_mode = useMmap ? LLAMA_LOAD_MODE_MMAP : LLAMA_LOAD_MODE_NONE;
+    // Let dense tensors go to the HTP; expert tensors stay on the CPU.
+    model_params.n_gpu_layers = -1;
     _model = llama_model_load_from_file(model_path, model_params);
     if (!_model) {
         LOGe("failed to load model from %s", model_path);
@@ -57,7 +98,8 @@ LLMInference::loadModel(const char *model_path, float minP, float temperature, f
     _sampler = llama_sampler_chain_init(sampler_params);
 
     if (repeatPenalty > 1.0f) {
-        llama_sampler_chain_add(_sampler, llama_sampler_init_penalties(256, repeatPenalty, 0.0f, 0.0f));
+        llama_sampler_chain_add(_sampler, llama_sampler_init_penalties(
+            llama_vocab_n_tokens(llama_model_get_vocab(_model)), 256, repeatPenalty, 0.0f, 0.0f));
     }
 
     if (topK > 0) {
@@ -207,6 +249,8 @@ LLMInference::_isValidUtf8(const char *response) {
 
 std::string
 LLMInference::completionLoop() {
+    check_memory_guard();
+
     uint32_t contextSize = llama_n_ctx(_ctx);
     _nCtxUsed = llama_memory_seq_pos_max(llama_get_memory(_ctx), 0) + 1;
     if (_nCtxUsed + _batch->n_tokens > contextSize) {
@@ -282,6 +326,64 @@ LLMInference::~LLMInference() {
     if (_sampler) llama_sampler_free(_sampler);
 }
 
+std::vector<int>
+LLMInference::evalTokens(const std::vector<llama_token> & tokens, const char * dump_path) {
+    std::vector<int> argmax;
+    const int n_steps = (int) tokens.size();
+    if (n_steps == 0) {
+        return argmax;
+    }
+
+    const int n_vocab = llama_vocab_n_tokens(llama_model_get_vocab(_model));
+    FILE * dump = nullptr;
+    if (dump_path != nullptr && dump_path[0] != 0) {
+        dump = fopen(dump_path, "wb");
+    }
+
+    llama_batch batch = llama_batch_init(1, 0, 1);
+    llama_memory_clear(llama_get_memory(_ctx), false);
+    argmax.resize(n_steps);
+    for (int i = 0; i < n_steps; i++) {
+        batch.n_tokens     = 1;
+        batch.token[0]     = tokens[i];
+        batch.pos[0]       = i;
+        batch.n_seq_id[0]  = 1;
+        batch.seq_id[0][0] = 0;
+        batch.logits[0]    = true;
+
+        if (llama_decode(_ctx, batch) != 0) {
+            llama_batch_free(batch);
+            if (dump != nullptr) {
+                fclose(dump);
+            }
+            throw std::runtime_error("llama_decode() failed in evalTokens");
+        }
+
+        const float * logits = llama_get_logits_ith(_ctx, -1);
+        if (logits == nullptr) {
+            argmax[i] = -1;
+            continue;
+        }
+        int best = 0;
+        for (int v = 1; v < n_vocab; v++) {
+            if (logits[v] > logits[best]) {
+                best = v;
+            }
+        }
+        argmax[i] = best;
+        if (dump != nullptr) {
+            fwrite(logits, sizeof(float), n_vocab, dump);
+        }
+    }
+    if (dump != nullptr) {
+        fclose(dump);
+    }
+
+    llama_batch_free(batch);
+    llama_memory_clear(llama_get_memory(_ctx), false);
+    return argmax;
+}
+
 std::string
 LLMInference::benchModel(int pp, int tg, int pl, int nr) {
     g_batch     = llama_batch_init(pp, 0, pl);
@@ -293,12 +395,14 @@ LLMInference::benchModel(int pp, int tg, int pl, int nr) {
     int i, j;
     int nri;
     for (nri = 0; nri < nr; nri++) {
-        common_batch_clear(g_batch);
-        const int n_tokens = pp;
-        for (i = 0; i < n_tokens; i++) {
-            common_batch_add(g_batch, 1, i, { 0 }, false);
+        g_batch.n_tokens = pp;
+        for (i = 0; i < pp; i++) {
+            g_batch.token[i]     = 1;
+            g_batch.pos[i]       = i;
+            g_batch.n_seq_id[i]  = 1;
+            g_batch.seq_id[i][0] = 0;
+            g_batch.logits[i]    = i == pp - 1;
         }
-        g_batch.logits[g_batch.n_tokens - 1] = true;
         llama_memory_clear(llama_get_memory(this->_ctx), false);
 
         const auto t_pp_start = ggml_time_us();
@@ -310,9 +414,13 @@ LLMInference::benchModel(int pp, int tg, int pl, int nr) {
         llama_memory_clear(llama_get_memory(this->_ctx), false);
         const auto t_tg_start = ggml_time_us();
         for (i = 0; i < tg; i++) {
-            common_batch_clear(g_batch);
+            g_batch.n_tokens = pl;
             for (j = 0; j < pl; j++) {
-                common_batch_add(g_batch, 0, i, { j }, true);
+                g_batch.token[j]     = 0;
+                g_batch.pos[j]       = i;
+                g_batch.n_seq_id[j]  = 1;
+                g_batch.seq_id[j][0] = j;
+                g_batch.logits[j]    = true;
             }
             if (llama_decode(this->_ctx, g_batch) != 0) {
                 LOGe("llama_decode() failed during text generation");
