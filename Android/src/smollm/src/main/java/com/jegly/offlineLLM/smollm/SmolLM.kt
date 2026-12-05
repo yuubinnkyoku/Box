@@ -140,6 +140,12 @@ class SmolLM {
         check(nativePtr != 0L) { "Model is not loaded. Call SmolLM.load() first." }
     }
 
+    fun setLogFile(path: String) {
+        nativeSetLogFile(path)
+    }
+
+    private external fun nativeSetLogFile(path: String)
+
     private external fun loadModel(
         modelPath: String, minP: Float, temperature: Float, topP: Float, topK: Int,
         repeatPenalty: Float, storeChats: Boolean, contextSize: Long, chatTemplate: String,

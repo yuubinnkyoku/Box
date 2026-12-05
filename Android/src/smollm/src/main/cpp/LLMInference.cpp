@@ -1,6 +1,7 @@
 #include "LLMInference.h"
 #include <android/log.h>
 #include <cstring>
+#include <dlfcn.h>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -8,10 +9,57 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 
 #define TAG "[offlineLLM-Cpp]"
 #define LOGi(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 #define LOGe(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
+
+// Box Qwen4: llama.cpp writes to stderr, which is not in logcat. Route it to
+// the android log and, when a file is set, to that file too. The logcat ring
+// buffer is not readable on this user build, so the file is the only channel.
+static FILE * g_log_file = nullptr;
+
+void set_log_file(const char * path) {
+    if (g_log_file) {
+        fclose(g_log_file);
+        g_log_file = nullptr;
+    }
+    if (path && path[0]) {
+        g_log_file = fopen(path, "w");
+    }
+}
+
+static void android_log_callback(enum ggml_log_level level, const char * text, void * user_data) {
+    (void) user_data;
+    int prio = ANDROID_LOG_INFO;
+    if (level == GGML_LOG_LEVEL_ERROR) {
+        prio = ANDROID_LOG_ERROR;
+    } else if (level == GGML_LOG_LEVEL_WARN) {
+        prio = ANDROID_LOG_WARN;
+    } else if (level == GGML_LOG_LEVEL_DEBUG) {
+        prio = ANDROID_LOG_DEBUG;
+    }
+    __android_log_write(prio, "llama", text);
+    if (g_log_file) {
+        fputs(text, g_log_file);
+        fflush(g_log_file);
+    }
+}
+
+// Box Qwen4: report where the loader put this library. On this build that is a
+// path inside the APK, which is why the skel is extracted separately.
+static std::string native_lib_dir() {
+    Dl_info info;
+    if (dladdr((void *) &native_lib_dir, &info) && info.dli_fname) {
+        std::string path(info.dli_fname);
+        const size_t slash = path.find_last_of('/');
+        if (slash != std::string::npos) {
+            return path.substr(0, slash);
+        }
+    }
+    return "";
+}
 
 // Box Qwen4: the device has no room for a fallback copy of the weights, so stop
 // before the kernel starts reclaiming. Limits follow the Phase 78 rules.
@@ -65,8 +113,17 @@ LLMInference::loadModel(const char *model_path, float minP, float temperature, f
          model_path, minP, temperature, topP, topK, repeatPenalty, storeChats, contextSize,
          nThreads, useMmap, useMlock);
 
-    // Box Qwen4: bound the HTP op-batch pool before the device is created.
-    setenv("GGML_HEXAGON_OPBATCH", "256", 0);
+    llama_log_set(android_log_callback, nullptr);
+
+    const std::string lib_dir = native_lib_dir();
+    if (g_log_file) {
+        const char * adsp = getenv("ADSP_LIBRARY_PATH");
+        fprintf(g_log_file, "box: native dir '%s' ADSP '%s'\n", lib_dir.c_str(), adsp ? adsp : "(null)");
+        fflush(g_log_file);
+    }
+
+    // Box Qwen4: pin the HTP op-batch size to the Phase 78 default explicitly.
+    setenv("GGML_HEXAGON_OPBATCH", "1280", 0);
 
     ggml_backend_load_all();
 

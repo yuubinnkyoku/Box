@@ -7,6 +7,9 @@
 #include <string>
 #include <vector>
 
+// Box Qwen4: duplicate the llama log to a file (logcat is not readable here).
+void set_log_file(const char * path);
+
 class LLMInference {
 public:
     void loadModel(const char *model_path, float minP, float temperature, float topP, int topK,

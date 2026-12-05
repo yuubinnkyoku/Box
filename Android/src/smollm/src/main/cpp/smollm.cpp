@@ -1,6 +1,13 @@
 #include "LLMInference.h"
 #include <jni.h>
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_jegly_offlineLLM_smollm_SmolLM_nativeSetLogFile(JNIEnv* env, jobject /*unused*/, jstring path) {
+    const char* pathCstr = env->GetStringUTFChars(path, nullptr);
+    set_log_file(pathCstr);
+    env->ReleaseStringUTFChars(path, pathCstr);
+}
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_jegly_offlineLLM_smollm_SmolLM_loadModel(JNIEnv* env, jobject thiz, jstring modelPath, jfloat minP,
                                             jfloat temperature, jfloat topP, jint topK, jfloat repeatPenalty,

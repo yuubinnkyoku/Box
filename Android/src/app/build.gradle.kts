@@ -40,6 +40,11 @@ android {
     versionCode = 51
     versionName = "1.0.12"
 
+    // Box Qwen4: the app ships the arm64 fork build only.
+    ndk {
+      abiFilters += listOf("arm64-v8a")
+    }
+
     // Needed for HuggingFace auth workflows.
     // Use the scheme of the "Redirect URLs" in HuggingFace app.
     manifestPlaceholders["appAuthRedirectScheme"] =

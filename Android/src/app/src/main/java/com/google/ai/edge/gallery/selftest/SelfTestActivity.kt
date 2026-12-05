@@ -47,13 +47,15 @@ class SelfTestActivity : Activity() {
       var smol: SmolLM? = null
       try {
         smol = SmolLM()
+        smol.setLogFile(File(getExternalFilesDir(null), "llama_native.log").absolutePath)
         val t0 = System.currentTimeMillis()
         runBlocking {
           smol.load(
             modelPath = modelPath,
             params = SmolLM.InferenceParams(
               contextSize = ctx.toLong(),
-              numThreads = Runtime.getRuntime().availableProcessors().coerceAtMost(8),
+              // Match the chat path, which keeps the default of 4 threads.
+              numThreads = 4,
               useMmap = true,
               useMlock = false,
             ),
