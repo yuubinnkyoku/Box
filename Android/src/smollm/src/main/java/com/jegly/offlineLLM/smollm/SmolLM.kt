@@ -142,9 +142,16 @@ class SmolLM {
         check(nativePtr != 0L) { "Model is not loaded. Call SmolLM.load() first." }
     }
 
+    fun isThinkingOpen(): Boolean {
+        if (nativePtr == 0L) return false
+        return thinkingOpen(nativePtr)
+    }
+
     fun setLogFile(path: String) {
         nativeSetLogFile(path)
     }
+
+    private external fun thinkingOpen(modelPtr: Long): Boolean
 
     private external fun nativeSetLogFile(path: String)
 

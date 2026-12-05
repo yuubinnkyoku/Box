@@ -78,6 +78,7 @@ class SelfTestActivity : Activity() {
             val elapsed = System.currentTimeMillis() - t1
             val tps = smol.getResponseGenerationSpeed()
             sb.append("gen_ms=$elapsed tok_per_s=$tps ms_per_step=${(1000.0 / tps).toInt()}\n")
+            sb.append("thinking_open=").append(smol.isThinkingOpen()).append("\n")
             sb.append("text=").append(text.replace("\n", "\\n")).append("\n")
           }
           else -> sb.append("ERROR unknown mode $mode\n")

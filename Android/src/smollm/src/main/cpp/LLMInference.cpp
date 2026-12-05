@@ -1,5 +1,6 @@
 #include "LLMInference.h"
 #include <android/log.h>
+#include <cctype>
 #include <cstring>
 #include <dlfcn.h>
 #include <iomanip>
@@ -230,6 +231,7 @@ LLMInference::startCompletion(const char *query) {
     }
     _responseGenerationTime = 0;
     _responseNumTokens = 0;
+    _thinkingOpen = false;
     _response.clear();
     _cacheResponseTokens.clear();
     
@@ -270,6 +272,16 @@ LLMInference::startCompletion(const char *query) {
             _promptTokens = common_tokenize(llama_model_get_vocab(_model), prompt, true, true);
         } else {
             std::string prompt(_formattedMessages.begin(), _formattedMessages.begin() + new_len);
+            // Some chat templates open the thinking block in the prompt. The
+            // stream then starts inside it and carries no opening tag.
+            std::string tail = prompt;
+            while (!tail.empty() && std::isspace((unsigned char) tail.back())) {
+                tail.pop_back();
+            }
+            const std::string think_open = "";
+            _thinkingOpen =
+                tail.size() >= think_open.size() &&
+                tail.compare(tail.size() - think_open.size(), think_open.size(), think_open) == 0;
             _promptTokens = common_tokenize(llama_model_get_vocab(_model), prompt, true, true);
         }
     }

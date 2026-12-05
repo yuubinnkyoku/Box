@@ -202,7 +202,17 @@ class LlamaCppEngine {
 
                                 // Send only the NEW portion (delta) so the ViewModel can append
                                 // correctly. Sending the full string caused "hello hello hello..."
-                                val displayResponse = cleanModelOutput(fullResponse, isFinal = false)
+                                // Some templates open the thinking block in the prompt, so the
+                                // stream carries no opening tag and the body starts at the close.
+                                val templateOpened = instance.isThinkingOpen()
+                                val closeIdx = fullResponse.indexOf("</think>")
+                                val bodySource =
+                                    when {
+                                        !templateOpened -> fullResponse
+                                        closeIdx >= 0 -> fullResponse.substring(closeIdx + 8)
+                                        else -> ""
+                                    }
+                                val displayResponse = cleanModelOutput(bodySource, isFinal = false)
                                 val delta = if (displayResponse.length > lastDisplayed.length) {
                                     displayResponse.substring(lastDisplayed.length)
                                 } else ""
@@ -210,20 +220,31 @@ class LlamaCppEngine {
 
                                 // Pass the thought only while its block is open; null after
                                 // the closing tag switches the UI back to the body.
-                                val thinkingMatch = thinkingRegex.find(fullResponse)
                                 val thinkingText =
-                                    thinkingMatch
-                                        ?.takeIf { it.groupValues[2].isEmpty() }
-                                        ?.groupValues
-                                        ?.get(1)
+                                    if (templateOpened) {
+                                        // The model sometimes repeats the tag the template opened.
+                                        if (closeIdx < 0) fullResponse.removePrefix("") else null
+                                    } else {
+                                        thinkingRegex.find(fullResponse)
+                                            ?.takeIf { it.groupValues[2].isEmpty() }
+                                            ?.groupValues
+                                            ?.get(1)
+                                    }
                                 if (delta.isNotEmpty() || thinkingText != null) {
                                     withContext(Dispatchers.Main) { onToken(delta, thinkingText) }
                                 }
                             }
                     }
 
-                    val finalResponse = cleanModelOutput(fullResponse, isFinal = true).ifBlank {
-                        if (fullResponse.isNotBlank()) "(No visible content produced)" else "(Empty response)"
+                    val finalBodySource =
+                        if (instance.isThinkingOpen()) {
+                            val idx = fullResponse.indexOf("</think>")
+                            if (idx >= 0) fullResponse.substring(idx + 8) else ""
+                        } else {
+                            fullResponse
+                        }
+                    val finalResponse = cleanModelOutput(finalBodySource, isFinal = true).ifBlank {
+                        if (finalBodySource.isNotBlank()) "(No visible content produced)" else "(Empty response)"
                     }
 
                     withContext(Dispatchers.Main) {

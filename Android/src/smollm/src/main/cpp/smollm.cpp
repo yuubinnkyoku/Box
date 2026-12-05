@@ -81,6 +81,12 @@ Java_com_jegly_offlineLLM_smollm_SmolLM_startCompletion(JNIEnv* env, jobject thi
     env->ReleaseStringUTFChars(prompt, promptCstr);
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_jegly_offlineLLM_smollm_SmolLM_thinkingOpen(JNIEnv* env, jobject /*unused*/, jlong modelPtr) {
+    auto* llmInference = reinterpret_cast<LLMInference*>(modelPtr);
+    return llmInference->thinkingOpen() ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_jegly_offlineLLM_smollm_SmolLM_completionLoop(JNIEnv* env, jobject thiz, jlong modelPtr) {
     auto* llmInference = reinterpret_cast<LLMInference*>(modelPtr);
