@@ -14,7 +14,7 @@ class LLMInference {
 public:
     void loadModel(const char *model_path, float minP, float temperature, float topP, int topK,
                    float repeatPenalty, bool storeChats, long contextSize, const char *chatTemplate,
-                   int nThreads, bool useMmap, bool useMlock);
+                   int nThreads, bool useMmap, bool useMlock, int maxTokens);
     void addChatMessage(const char *message, const char *role);
     float getResponseGenerationTime() const;
     int getContextSizeUsed() const;
@@ -45,6 +45,7 @@ private:
 
     int64_t _responseGenerationTime = 0;
     int _responseNumTokens = 0;
+    int _maxTokens = 1024;
     int _nCtxUsed = 0;
 
     llama_batch g_batch;

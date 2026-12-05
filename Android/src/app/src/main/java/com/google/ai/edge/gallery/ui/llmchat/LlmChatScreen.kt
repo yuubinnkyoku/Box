@@ -245,6 +245,7 @@ fun ChatViewWrapper(
         }
         viewModel.generateResponse(
           model = model,
+          modelManagerViewModel = modelManagerViewModel,
           input = text,
           images = images,
           audioMessages = audioMessages,
@@ -272,6 +273,7 @@ fun ChatViewWrapper(
       if (message is ChatMessageText) {
         viewModel.runAgain(
           model = model,
+          modelManagerViewModel = modelManagerViewModel,
           message = message,
           onError = { errorMessage ->
             viewModel.handleError(

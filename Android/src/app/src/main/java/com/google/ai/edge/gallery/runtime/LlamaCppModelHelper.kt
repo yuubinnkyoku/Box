@@ -12,6 +12,7 @@ import com.google.ai.edge.gallery.engine.LlamaCppEngine
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.ToolProvider
 import com.jegly.offlineLLM.smollm.SmolLM
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 
 private const val TAG = "BoxLlamaCppModelHelper"
@@ -55,6 +56,11 @@ object LlamaCppModelHelper : LlmModelHelper {
             numThreads = Runtime.getRuntime().availableProcessors().coerceAtMost(8),
             // Qwen4 declares a 1M context; cap it so the KV cache fits the device.
             contextSize = 4096L,
+            maxTokens = 1024,
+        )
+
+        engine.setLogFile(
+            File(context.getExternalFilesDir(null), "llama_native.log").absolutePath
         )
 
         engine.loadModel(
@@ -137,8 +143,8 @@ object LlamaCppModelHelper : LlmModelHelper {
 
         engine.generateResponse(
             query = input,
-            onToken = { partialResponse ->
-                resultListener(partialResponse, false, null)
+            onToken = { partialResponse, thinking ->
+                resultListener(partialResponse, false, thinking)
             },
             onComplete = { result ->
                 // Send the final delta (empty string) with done=true

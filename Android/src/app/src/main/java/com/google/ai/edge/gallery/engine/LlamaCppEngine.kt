@@ -105,6 +105,11 @@ class LlamaCppEngine {
         }
     }
 
+    /** Box Qwen4: send the native llama log to a file the user can pull. */
+    fun setLogFile(path: String) {
+        instance.setLogFile(path)
+    }
+
     /**
      * Box: Reset conversation while keeping the model loaded.
      * Closes the current llama.cpp context and re-opens with the same params.
@@ -147,7 +152,7 @@ class LlamaCppEngine {
 
     fun generateResponse(
         query: String,
-        onToken: (String) -> Unit,
+        onToken: (delta: String, thinking: String?) -> Unit,
         onComplete: (GenerationResult) -> Unit,
         onCancelled: () -> Unit,
         onError: (Exception) -> Unit,
@@ -176,6 +181,9 @@ class LlamaCppEngine {
                     )
                     var shouldStop = false
 
+                    // Cumulative thinking text, same convention as the LiteRT path.
+                    val thinkingRegex = Regex(" thinking(.*?)( response|$)", RegexOption.DOT_MATCHES_ALL)
+
                     val duration = measureTime {
                         instance.getResponseAsFlow(query)
                             .takeWhile { !shouldStop }
@@ -200,8 +208,16 @@ class LlamaCppEngine {
                                 } else ""
                                 lastDisplayed = displayResponse
 
-                                if (delta.isNotEmpty()) {
-                                    withContext(Dispatchers.Main) { onToken(delta) }
+                                // Pass the thought only while its block is open; null after
+                                // the closing tag switches the UI back to the body.
+                                val thinkingMatch = thinkingRegex.find(fullResponse)
+                                val thinkingText =
+                                    thinkingMatch
+                                        ?.takeIf { it.groupValues[2].isEmpty() }
+                                        ?.groupValues
+                                        ?.get(1)
+                                if (delta.isNotEmpty() || thinkingText != null) {
+                                    withContext(Dispatchers.Main) { onToken(delta, thinkingText) }
                                 }
                             }
                     }

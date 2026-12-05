@@ -38,6 +38,7 @@ import com.google.ai.edge.gallery.ui.common.chat.ChatMessageType
 import com.google.ai.edge.gallery.ui.common.chat.ChatMessageWarning
 import com.google.ai.edge.gallery.ui.common.chat.ChatSide
 import com.google.ai.edge.gallery.ui.common.chat.ChatViewModel
+import com.google.ai.edge.gallery.ui.modelmanager.ModelInitializationStatusType
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.ExperimentalApi
@@ -212,6 +213,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 
   fun generateResponse(
     model: Model,
+    modelManagerViewModel: ModelManagerViewModel,
     input: String,
     images: List<Bitmap> = listOf(),
     audioMessages: List<ChatMessageAudioClip> = listOf(),
@@ -235,6 +237,13 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 
       // Wait for instance to be initialized.
       while (model.instance == null) {
+        val status =
+          modelManagerViewModel.uiState.value.modelInitializationStatus[model.name]?.status
+        if (status == ModelInitializationStatusType.ERROR) {
+          setInProgress(false)
+          onError("Model initialization failed")
+          return@launch
+        }
         delay(100)
       }
       delay(500)
@@ -457,6 +466,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 
   fun runAgain(
     model: Model,
+    modelManagerViewModel: ModelManagerViewModel,
     message: ChatMessageText,
     onError: (String) -> Unit,
     allowThinking: Boolean = false,
@@ -464,6 +474,13 @@ open class LlmChatViewModelBase() : ChatViewModel() {
     viewModelScope.launch(Dispatchers.Default) {
       // Wait for model to be initialized.
       while (model.instance == null) {
+        val status =
+          modelManagerViewModel.uiState.value.modelInitializationStatus[model.name]?.status
+        if (status == ModelInitializationStatusType.ERROR) {
+          setInProgress(false)
+          onError("Model initialization failed")
+          return@launch
+        }
         delay(100)
       }
 
@@ -473,6 +490,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
       // Run inference.
       generateResponse(
         model = model,
+        modelManagerViewModel = modelManagerViewModel,
         input = message.content,
         onError = onError,
         allowThinking = allowThinking,

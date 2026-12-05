@@ -32,6 +32,7 @@ class SmolLM {
         val numThreads: Int = 4,
         val useMmap: Boolean = true,
         val useMlock: Boolean = false,
+        val maxTokens: Int = 1024,
     )
 
     object DefaultParams {
@@ -59,6 +60,7 @@ class SmolLM {
                 params.numThreads,
                 params.useMmap,
                 params.useMlock,
+                params.maxTokens,
             )
         }
 
@@ -149,7 +151,7 @@ class SmolLM {
     private external fun loadModel(
         modelPath: String, minP: Float, temperature: Float, topP: Float, topK: Int,
         repeatPenalty: Float, storeChats: Boolean, contextSize: Long, chatTemplate: String,
-        nThreads: Int, useMmap: Boolean, useMlock: Boolean
+        nThreads: Int, useMmap: Boolean, useMlock: Boolean, maxTokens: Int
     ): Long
 
     private external fun addChatMessage(modelPtr: Long, message: String, role: String)

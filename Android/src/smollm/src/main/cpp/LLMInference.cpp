@@ -97,7 +97,8 @@ static void check_memory_guard() {
 void
 LLMInference::loadModel(const char *model_path, float minP, float temperature, float topP, int topK,
                         float repeatPenalty, bool storeChats, long contextSize,
-                        const char *chatTemplate, int nThreads, bool useMmap, bool useMlock) {
+                        const char *chatTemplate, int nThreads, bool useMmap, bool useMlock,
+                        int maxTokens) {
     LOGi("loading model with"
          "\n\tmodel_path = %s"
          "\n\tminP = %f"
@@ -112,6 +113,8 @@ LLMInference::loadModel(const char *model_path, float minP, float temperature, f
          "\n\tuseMlock = %d",
          model_path, minP, temperature, topP, topK, repeatPenalty, storeChats, contextSize,
          nThreads, useMmap, useMlock);
+
+    _maxTokens = maxTokens > 0 ? maxTokens : 1024;
 
     llama_log_set(android_log_callback, nullptr);
 
@@ -350,6 +353,13 @@ LLMInference::completionLoop() {
     auto end = ggml_time_us();
     _responseGenerationTime += (end - start);
     _responseNumTokens += 1;
+
+    if (_responseNumTokens >= _maxTokens) {
+        addChatMessage(strdup(_response.data()), "assistant");
+        _response.clear();
+        _cacheResponseTokens.clear();
+        return "[EOG]";
+    }
     _cacheResponseTokens += piece;
 
     _batch->token = &_currToken;
