@@ -141,7 +141,9 @@ LLMInference::loadModel(const char *model_path, float minP, float temperature, f
 
     llama_context_params ctx_params = llama_context_default_params();
     ctx_params.n_ctx = contextSize;
-    ctx_params.n_batch = contextSize;
+    // Box Qwen4: the HTP compute buffer scales with the batch, not the context,
+    // so keep the batch at the Phase 78 size while the KV cache grows.
+    ctx_params.n_batch = std::min<long>(contextSize, 512);
     ctx_params.n_threads = nThreads;
     ctx_params.no_perf = true;
     _ctx = llama_init_from_model(_model, ctx_params);

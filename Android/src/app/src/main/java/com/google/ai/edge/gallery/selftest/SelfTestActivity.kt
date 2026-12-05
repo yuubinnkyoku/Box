@@ -54,8 +54,8 @@ class SelfTestActivity : Activity() {
             modelPath = modelPath,
             params = SmolLM.InferenceParams(
               contextSize = ctx.toLong(),
-              // Match the chat path, which keeps the default of 4 threads.
-              numThreads = 4,
+              // Match the chat path in LlamaCppModelHelper.
+              numThreads = Runtime.getRuntime().availableProcessors().coerceAtMost(8),
               useMmap = true,
               useMlock = false,
             ),

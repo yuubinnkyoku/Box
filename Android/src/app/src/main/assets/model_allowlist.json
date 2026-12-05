@@ -1,6 +1,28 @@
 {
   "models": [
     {
+      "name": "Qwen4-35B-A3B-UD-IQ1_S",
+      "modelId": "unsloth/Qwen4-35B-A3B-GGUF",
+      "modelFile": "Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+      "description": "Qwen4-35B-A3B UD-IQ1_S (unsloth), 1.5625 bpw, 21 GB. Runs through llama.cpp with an explicit mmap and the Hexagon HTP for the dense tensors. The file must already exist at the path below; it is not downloaded.",
+      "sizeInBytes": 21272334624,
+      "minDeviceMemoryInGb": 12,
+      "commitHash": "-",
+      "localModelFilePathOverride": "/storage/emulated/0/Android/data/com.box.gallery.qwen4/files/models/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+      "llmSupportThinking": true,
+      "defaultConfig": {
+        "topK": 20,
+        "topP": 0.95,
+        "temperature": 1.0,
+        "maxContextLength": 4096,
+        "maxTokens": 1024,
+        "accelerators": "cpu"
+      },
+      "taskTypes": [
+        "llm_chat"
+      ]
+    },
+    {
       "name": "Gemma-4-E2B-it",
       "modelId": "litert-community/gemma-4-E2B-it-litert-lm",
       "modelFile": "gemma-4-E2B-it.litertlm",
