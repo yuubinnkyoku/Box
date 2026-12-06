@@ -170,6 +170,7 @@ class LlamaCppEngine {
                     isGenerating = true
                     var fullResponse = ""
                     var lastDisplayed = ""
+                    var lastThinking = ""
 
                     // Stop generation at any of these tokens — covers ChatML (Qwen/Mistral),
                     // Llama-3 instruct, and generic EOS. Without this the model talks to itself.
@@ -230,8 +231,23 @@ class LlamaCppEngine {
                                             ?.groupValues
                                             ?.get(1)
                                     }
-                                if (delta.isNotEmpty() || thinkingText != null) {
-                                    withContext(Dispatchers.Main) { onToken(delta, thinkingText) }
+                                // The UI appends the thought too, so send only the new part.
+                                val thinkingDelta: String? =
+                                    if (thinkingText == null) {
+                                        lastThinking = ""
+                                        null
+                                    } else {
+                                        val d =
+                                            if (thinkingText.startsWith(lastThinking)) {
+                                                thinkingText.substring(lastThinking.length)
+                                            } else {
+                                                thinkingText
+                                            }
+                                        lastThinking = thinkingText
+                                        d
+                                    }
+                                if (delta.isNotEmpty() || (thinkingDelta != null && thinkingDelta.isNotEmpty())) {
+                                    withContext(Dispatchers.Main) { onToken(delta, thinkingDelta) }
                                 }
                             }
                     }
