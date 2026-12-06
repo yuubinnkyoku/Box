@@ -16,7 +16,7 @@
         "temperature": 1.0,
         "maxContextLength": 4096,
         "maxTokens": 1024,
-        "accelerators": "cpu"
+        "accelerators": "npu,cpu"
       },
       "taskTypes": [
         "llm_chat"

@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,9 +51,10 @@ import com.google.ai.edge.gallery.ui.common.MarkdownText
 fun MessageBodyThinking(thinkingText: String, inProgress: Boolean) {
   var isExpanded by remember { mutableStateOf(false) }
 
-  // Auto-expand while thinking is in progress
-  if (inProgress) {
-    isExpanded = true
+  // Follow the generation lifecycle: expand when thinking starts,
+  // collapse once when it ends. User taps still work in between.
+  LaunchedEffect(inProgress) {
+    isExpanded = inProgress
   }
 
   Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -62,7 +64,10 @@ fun MessageBodyThinking(thinkingText: String, inProgress: Boolean) {
       horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
       Text(
-        text = stringResource(R.string.show_thinking),
+        text =
+          stringResource(
+            if (inProgress) R.string.thinking_in_progress else R.string.show_thinking
+          ),
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.Medium,
       )
