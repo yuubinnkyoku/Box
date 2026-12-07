@@ -19,6 +19,7 @@ package com.google.ai.edge.gallery.ui.common.chat
 // import com.google.ai.edge.gallery.ui.theme.GalleryTheme
 // import androidx.compose.ui.tooling.preview.Preview
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
@@ -38,43 +39,60 @@ import com.google.ai.edge.gallery.ui.common.MarkdownText
 /** Composable function to display the text content of a ChatMessageText. */
 @Composable
 fun MessageBodyText(message: ChatMessageText, inProgress: Boolean) {
-  SelectionContainer {
-    if (message.side == ChatSide.USER) {
-      MarkdownText(
-        text = message.content,
-        modifier = Modifier.padding(12.dp),
-        textColor = Color.White,
-        linkColor = Color.White,
-      )
-    } else if (message.side == ChatSide.AGENT) {
-      val cdResponse = stringResource(R.string.cd_model_response_text)
-      if (message.isMarkdown) {
+  Column {
+    SelectionContainer {
+      if (message.side == ChatSide.USER) {
         MarkdownText(
           text = message.content,
-          modifier =
-            Modifier.padding(12.dp).semantics(mergeDescendants = true) {
-              contentDescription = cdResponse
-              // Only announce when message is complete.
-              if (!inProgress) {
-                liveRegion = LiveRegionMode.Polite
-              }
-            },
+          modifier = Modifier.padding(12.dp),
+          textColor = Color.White,
+          linkColor = Color.White,
         )
-      } else {
-        Text(
-          message.content,
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurface,
-          modifier =
-            Modifier.padding(12.dp).semantics {
-              contentDescription = cdResponse
-              // Only announce when message is complete.
-              if (!inProgress) {
-                liveRegion = LiveRegionMode.Polite
-              }
-            },
-        )
+      } else if (message.side == ChatSide.AGENT) {
+        val cdResponse = stringResource(R.string.cd_model_response_text)
+        if (message.isMarkdown) {
+          MarkdownText(
+            text = message.content,
+            modifier =
+              Modifier.padding(12.dp).semantics(mergeDescendants = true) {
+                contentDescription = cdResponse
+                // Only announce when message is complete.
+                if (!inProgress) {
+                  liveRegion = LiveRegionMode.Polite
+                }
+              },
+          )
+        } else {
+          Text(
+            message.content,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier =
+              Modifier.padding(12.dp).semantics {
+                contentDescription = cdResponse
+                // Only announce when message is complete.
+                if (!inProgress) {
+                  liveRegion = LiveRegionMode.Polite
+                }
+              },
+          )
+        }
       }
+    }
+    // Box: TTFT and decode speed, shown when the response is complete.
+    if (!inProgress && (message.ttftMs >= 0f || message.tokensPerSecond > 0f)) {
+      val stats =
+        buildString {
+          if (message.ttftMs >= 0f) append("TTFT %.1fs".format(message.ttftMs / 1000f))
+          if (message.ttftMs >= 0f && message.tokensPerSecond > 0f) append(" / ")
+          if (message.tokensPerSecond > 0f) append("%.1f tok/s".format(message.tokensPerSecond))
+        }
+      Text(
+        text = stats,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+      )
     }
   }
 }

@@ -24,6 +24,7 @@ import com.google.ai.edge.gallery.data.ConfigKeys
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.data.local.ChatRepository
+import com.google.ai.edge.gallery.engine.LlamaCppEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -255,6 +256,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
       }
 
       var firstRun = true
+      var ttftMs: Long = -1
       val start = System.currentTimeMillis()
 
       try {
@@ -346,6 +348,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 
               if (firstRun) {
                 firstRun = false
+                ttftMs = System.currentTimeMillis() - start
                 setPreparing(false)
                 onFirstToken(model)
               }
@@ -368,6 +371,14 @@ open class LlmChatViewModelBase() : ChatViewModel() {
                       type = ChatMessageType.THINKING,
                     )
                   }
+                }
+                val tps = (model.instance as? LlamaCppEngine)?.getResponseGenerationSpeed() ?: -1f
+                if (ttftMs >= 0 || tps > 0) {
+                  updateLastTextMessageStats(
+                    model = model,
+                    ttftMs = ttftMs.toFloat(),
+                    tokensPerSecond = tps,
+                  )
                 }
                 setInProgress(false)
                 onDone()

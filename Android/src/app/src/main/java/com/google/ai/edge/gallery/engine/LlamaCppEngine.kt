@@ -110,6 +110,9 @@ class LlamaCppEngine {
         instance.setLogFile(path)
     }
 
+    /** Box Qwen4: decode tokens/s of the last response, from the native engine. */
+    fun getResponseGenerationSpeed(): Float = instance.getResponseGenerationSpeed()
+
     /**
      * Box: Reset conversation while keeping the model loaded.
      * Closes the current llama.cpp context and re-opens with the same params.

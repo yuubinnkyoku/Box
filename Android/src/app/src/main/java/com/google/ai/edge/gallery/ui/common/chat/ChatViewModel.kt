@@ -170,9 +170,29 @@ abstract class ChatViewModel : ViewModel() {
             latencyMs = latencyMs,
             accelerator = lastMessage.accelerator,
             hideSenderLabel = lastMessage.hideSenderLabel,
+            ttftMs = lastMessage.ttftMs,
+            tokensPerSecond = lastMessage.tokensPerSecond,
           )
         newMessages.removeAt(newMessages.size - 1)
         newMessages.add(newLastMessage)
+      }
+    }
+    newMessagesByModel[model.name] = newMessages
+    val newUiState = _uiState.value.copy(messagesByModel = newMessagesByModel)
+    _uiState.update { newUiState }
+  }
+
+  fun updateLastTextMessageStats(model: Model, ttftMs: Float, tokensPerSecond: Float) {
+    val newMessagesByModel = _uiState.value.messagesByModel.toMutableMap()
+    val newMessages = newMessagesByModel[model.name]?.toMutableList() ?: mutableListOf()
+    if (newMessages.isNotEmpty()) {
+      val lastMessage = newMessages.last()
+      if (lastMessage is ChatMessageText) {
+        val updated = lastMessage.clone()
+        updated.ttftMs = ttftMs
+        updated.tokensPerSecond = tokensPerSecond
+        newMessages.removeAt(newMessages.size - 1)
+        newMessages.add(updated)
       }
     }
     newMessagesByModel[model.name] = newMessages

@@ -117,6 +117,10 @@ open class ChatMessageText(
   override val accelerator: String = "",
   override val hideSenderLabel: Boolean = false,
   var data: Any? = null,
+
+  // Box: time to first token and decode speed. Negative numbers hide them.
+  var ttftMs: Float = -1f,
+  var tokensPerSecond: Float = -1f,
 ) :
   ChatMessage(
     type = ChatMessageType.TEXT,
@@ -135,6 +139,8 @@ open class ChatMessageText(
       llmBenchmarkResult = llmBenchmarkResult,
       hideSenderLabel = hideSenderLabel,
       data = data,
+      ttftMs = ttftMs,
+      tokensPerSecond = tokensPerSecond,
     )
   }
 }
