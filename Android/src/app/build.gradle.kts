@@ -69,6 +69,14 @@ android {
     compose = true
     buildConfig = true
   }
+  // Box W6: liboasis_cli.so is a prebuilt executable. Native libs must be extracted at install,
+  // because a file inside the APK cannot be exec'd, and the strip step must leave it alone.
+  packaging {
+    jniLibs {
+      useLegacyPackaging = true
+      keepDebugSymbols += "**/liboasis_cli.so"
+    }
+  }
 }
 
 kotlin {

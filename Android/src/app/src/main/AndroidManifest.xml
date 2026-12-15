@@ -104,6 +104,19 @@
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Box W6: Oasis 500M rollout on the NPU, driven from the app or over adb. -->
+        <activity
+            android:name="com.box.gallery.oasis.OasisActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Gallery"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+
+        <!-- Keeps the one hour rollout out of the background cgroup while another app is in front. -->
+        <service
+            android:name="com.box.gallery.oasis.OasisService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <activity
             android:name="com.google.android.gms.oss.licenses.OssLicensesMenuActivity"
             android:exported="true"

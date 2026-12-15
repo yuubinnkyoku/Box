@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
@@ -64,6 +65,7 @@ import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import com.box.gallery.oasis.OasisActivity
 import com.google.ai.edge.gallery.security.AppLockManager
 import com.google.ai.edge.gallery.security.BiometricEncryptionManager
 import com.google.ai.edge.gallery.security.BiometricHelper
@@ -135,14 +137,23 @@ class MainActivity : FragmentActivity() {
 
       setContent {
         GalleryTheme {
-          Surface(modifier = Modifier.fillMaxSize()) {
-            val dbEncEnabled by BiometricEncryptionManager.isEnabledFlow.collectAsState()
-            val dbDecrypted by PassphraseHolder.isSet.collectAsState()
+          Box(modifier = Modifier.fillMaxSize()) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+              val dbEncEnabled by BiometricEncryptionManager.isEnabledFlow.collectAsState()
+              val dbDecrypted by PassphraseHolder.isSet.collectAsState()
 
-            if (dbEncEnabled && !dbDecrypted) {
-              DbLockedScreen(activity = this@MainActivity)
-            } else {
-              GalleryApp(modelManagerViewModel = modelManagerViewModel)
+              if (dbEncEnabled && !dbDecrypted) {
+                DbLockedScreen(activity = this@MainActivity)
+              } else {
+                GalleryApp(modelManagerViewModel = modelManagerViewModel)
+              }
+            }
+            // Box W6: the Oasis demo screen.
+            Button(
+              onClick = { startActivity(Intent(this@MainActivity, OasisActivity::class.java)) },
+              modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp),
+            ) {
+              Text("Oasis")
             }
           }
         }
