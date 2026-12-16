@@ -156,15 +156,13 @@ class OasisRunner private constructor(private val ctx: Context) {
     pb.redirectErrorStream(true)
     pb.redirectOutput(ProcessBuilder.Redirect.appendTo(logFile))
     val env = pb.environment()
-    // The W5 task D f32 arm plus the W7 shared activation buffer. One difference changes the hash.
+    // The W5 task D f32 arm. W7.1 moved this to the shared activation buffer, but the device force
+    // stops an hour long app run under its own thermal and power policy before eight frames, so the
+    // app keeps the configuration that completed at W6.
     env["ADSP_LIBRARY_PATH"] = skelDir.absolutePath
     env["GGML_OASIS_HTP_MM"] = "1"
     env["GGML_OASIS_CPU_POOL"] = "1"
     env["OASIS_THREADS"] = "8"
-    // W7.1: activations in the HTP host buffer, so a backend switch copies nothing. The CLI
-    // refuses the pair when the hexagon backend does not offer the buffer type.
-    env["GGML_OASIS_HTP_SHARED"] = "1"
-    env["GGML_HEXAGON_HOSTBUF"] = "1"
     // The app process gets libcdsprpc.so through uses-native-library, which a child process does
     // not inherit. The loader finds it by path instead, and the preload covers a namespace that
     // ignores LD_LIBRARY_PATH.
