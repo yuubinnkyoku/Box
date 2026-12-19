@@ -1,4 +1,5 @@
 #include "LLMInference.h"
+#include "gguf.h"
 #include <android/log.h>
 #include <cctype>
 #include <cstring>
@@ -128,6 +129,41 @@ LLMInference::loadModel(const char *model_path, float minP, float temperature, f
 
     // Box Qwen4: pin the HTP op-batch size to the Phase 78 default explicitly.
     setenv("GGML_HEXAGON_OPBATCH", "1280", 0);
+
+    // Box Phase 82: apply the fork's verified HTP switch set for inkling2 only.
+    // Qwen4 keeps the fork-default config its Phase 78/80 baselines were measured in.
+    {
+        gguf_init_params ip = { /*no_alloc=*/true, /*ctx=*/nullptr };
+        gguf_context * g = gguf_init_from_file(model_path, ip);
+        std::string arch;
+        if (g) {
+            int64_t k = gguf_find_key(g, "general.architecture");
+            if (k != -1) arch = gguf_get_val_str(g, k);
+            gguf_free(g);
+        }
+        // The Inkling 2 Mini GSQ model reports the loop architecture name.
+        const bool inkling = arch == "inkling2" || arch == "inkling2_loop";
+        if (inkling) {
+            setenv("GGML_HEXAGON_NHVX", "8", 0);
+            setenv("GGML_HEXAGON_OPPOLL", "0", 0);
+            setenv("GGML_HEXAGON_MM_SELECT", "1", 0);
+            setenv("GGML_HEXAGON_IQ2S_GATHER", "1", 0);
+            setenv("GGML_HEXAGON_IQ3XXS_GATHER", "1", 0);
+            setenv("GGML_HEXAGON_IQ3S_GATHER", "1", 0);
+            setenv("GGML_HEXAGON_FFN_OFFLOAD", "1", 0);
+            setenv("GGML_HEXAGON_OPQUEUE", "32", 0);
+            setenv("GGML_HEXAGON_DMA64", "0", 0);
+            setenv("GGML_HEXAGON_FA_SELECT", "1", 0);
+            setenv("GGML_HEXAGON_SMALL_MM_CPU", "0", 0);
+            setenv("GGML_HEXAGON_2D_ONLY", "0", 0);
+        }
+        if (g_log_file) {
+            fprintf(g_log_file, "box: phase82 arch='%s' switch_set=%s\n",
+                    arch.c_str(), inkling ? "applied" : "default");
+            fflush(g_log_file);
+        }
+        LOGi("box: phase82 arch='%s' switch_set=%s", arch.c_str(), inkling ? "applied" : "default");
+    }
 
     ggml_backend_load_all();
 

@@ -37,7 +37,7 @@ android {
     applicationId = "com.box.gallery.qwen4"
     minSdk = 35
     targetSdk = 37
-    versionCode = 51
+    versionCode = 53
     versionName = "1.0.12"
 
     // Box Qwen4: the app ships the arm64 fork build only.
